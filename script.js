@@ -1,113 +1,81 @@
-
 // DREVIA WEBSITE INTERACTIONS
-document.addEventListener("DOMContentLoaded", () => {
-  const WEBHOOK_URL =
-    "https://hook.us2.make.com/dhkhkftgcdrjpjffog6i1yhw9ttyzyok";
+// This URL is the Make Custom Webhook URL supplied for Drevia.
+const DREVIA_MAKE_WEBHOOK = "https://hook.us2.make.com/dhkhkftgcdrjpjffog6i1yhw9ttyzyok";
 
-  console.log("Drevia script loaded.");
+document.addEventListener("DOMContentLoaded", () => {
+  console.info("Drevia website script loaded.");
 
   // Mobile navigation
   const toggle = document.querySelector(".menu-toggle");
   const nav = document.querySelector(".main-nav");
-
   if (toggle && nav) {
     toggle.addEventListener("click", () => {
-      const isOpen = nav.classList.toggle("open");
-      toggle.setAttribute("aria-expanded", String(isOpen));
-      toggle.setAttribute("aria-label",
-        isOpen ? "Close navigation" : "Open navigation");
+      const open = nav.classList.toggle("open");
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
     });
-
-    nav.querySelectorAll("a").forEach(link => {
-      link.addEventListener("click", () => {
-        nav.classList.remove("open");
-        toggle.setAttribute("aria-expanded", "false");
-        toggle.setAttribute("aria-label", "Open navigation");
-      });
-    });
+    nav.querySelectorAll("a").forEach(link => link.addEventListener("click", () => {
+      nav.classList.remove("open");
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.setAttribute("aria-label", "Open navigation");
+    }));
   }
 
-  // Copyright year
+  // Current copyright year
   document.querySelectorAll("[data-year]").forEach(el => {
     el.textContent = new Date().getFullYear();
   });
 
-  // Contact form → Make
+  // Contact form → Make Custom Webhook
   const form = document.getElementById("contact-form");
-
-  if (!form) {
-    console.error("Drevia: contact form not found.");
-    return;
-  }
-
-  console.log("Drevia contact form found.");
-
-  const submitButton = form.querySelector('[type="submit"]');
+  if (!form) return;
+  const submit = form.querySelector('button[type="submit"]');
   const note = document.getElementById("form-note");
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
-
     if (!form.reportValidity()) return;
 
-    console.log("Drevia: form submission started.");
+    const originalText = submit ? submit.textContent : "Send inquiry";
+    if (submit) { submit.disabled = true; submit.textContent = "Sending..."; }
+    if (note) { note.className = "form-note"; note.textContent = "Sending your inquiry..."; }
 
-    if (submitButton) {
-      submitButton.disabled = true;
-      submitButton.textContent = "Sending...";
-    }
-
-    if (note) note.textContent = "Sending your inquiry...";
-
-    const data = new FormData(form);
-
+    const fields = new FormData(form);
     const payload = new URLSearchParams({
-      name: data.get("name")?.trim() || "",
-      business: data.get("business")?.trim() || "",
-      email: data.get("email")?.trim() || "",
-      phone: data.get("phone")?.trim() || "",
-      type: data.get("type") || "",
-      message: data.get("message")?.trim() || "",
-      consent: data.get("consent") ? "Yes" : "No"
+      name: String(fields.get("name") || "").trim(),
+      business: String(fields.get("business") || "").trim(),
+      email: String(fields.get("email") || "").trim(),
+      phone: String(fields.get("phone") || "").trim(),
+      type: String(fields.get("type") || ""),
+      message: String(fields.get("message") || "").trim(),
+      consent: fields.get("consent") ? "Yes" : "No",
+      source: "Drevia website",
+      submitted_at: new Date().toISOString()
     });
 
     try {
-      console.log("Drevia: sending request to Make.");
-
-      const response = await fetch(WEBHOOK_URL, {
+      console.info("Drevia: posting contact inquiry to Make.");
+      // no-cors permits a simple cross-origin form POST. The response is opaque,
+      // so the browser cannot confirm Make's downstream Airtable/Telegram actions.
+      await fetch(DREVIA_MAKE_WEBHOOK, {
         method: "POST",
+        mode: "no-cors",
         body: payload
       });
-
-      console.log("Make response status:", response.status);
-
-      if (!response.ok) {
-        throw new Error("Make returned HTTP " + response.status);
-      }
-
       form.reset();
-
       if (note) {
-        note.textContent =
-          "Thank you! Your inquiry has been received.";
+        note.className = "form-note success";
+        note.textContent = "Your inquiry has been sent. If you need a direct reply, email dreviahq@gmail.com.";
       }
-
-      if (submitButton) {
-        submitButton.textContent = "Inquiry submitted ✓";
-      }
-
+      if (submit) { submit.disabled = false; submit.textContent = "Inquiry sent ✓"; }
+      console.info("Drevia: browser sent the webhook request. Verify the bundle in Make.");
     } catch (error) {
-      console.error("Drevia submission error:", error);
-
+      console.error("Drevia: webhook network request failed.", error);
       if (note) {
-        note.textContent =
-          "Submission failed. Please email dreviahq@gmail.com.";
+        note.className = "form-note error";
+        note.textContent = "We couldn't send your inquiry. Please email dreviahq@gmail.com or call (970) 307-2514.";
       }
-
-      if (submitButton) {
-        submitButton.disabled = false;
-        submitButton.textContent = "Try again";
-      }
+      if (submit) { submit.disabled = false; submit.textContent = originalText; }
     }
   });
 });
