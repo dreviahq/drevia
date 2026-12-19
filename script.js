@@ -30,7 +30,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!form.reportValidity()) return;
 
       // Replace this placeholder with your real business inbox before launch.
-      const recipient = "hello@drevia.com";
+      const recipient = "dreviahq@gmail.com";
       const data = new FormData(form);
       const subject = encodeURIComponent(`Website inquiry from ${data.get("business")}`);
       const body = encodeURIComponent(
